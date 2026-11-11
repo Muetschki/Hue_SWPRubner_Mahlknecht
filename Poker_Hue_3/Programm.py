@@ -1,162 +1,125 @@
 import random
+from collections import Counter
 
 
-def erstelle_karten():
-    farben = ["Kreuz", "Pik", "Herz", "Karo"]
-    symbole = ["2", "3", "4", "5", "6", "7", "8", "9", "10",
-               "Bube", "Dame", "Koenig", "Ass"]
-    werte = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
-    karten = []
+# Eine Karte besteht aus Wert, Symbol und Farbe.
+Karte = tuple[int, str, str]
+Hand = list[Karte]
+
+
+def erstelle_karten() -> list[Karte]:
+    # Erstellt 52 Karten aus vier Farben und 13 Symbolen.
+    farben: list[str] = ["Kreuz", "Pik", "Herz", "Karo"]
+    symbole: list[str] = [
+        "2", "3", "4", "5", "6", "7", "8", "9", "10",
+        "Bube", "Dame", "Koenig", "Ass",
+    ]
+    werte: list[int] = list(range(2, 15))
+    karten: list[Karte] = []
 
     for farbe in farben:
-        for i in range(len(symbole)):
-            karten.append((werte[i], symbole[i], farbe))
+        for index, symbol in enumerate(symbole):
+            karten.append((werte[index], symbol, farbe))
 
     return karten
 
 
-def ziehe_karten(karten):
+def ziehe_karten(karten: list[Karte]) -> Hand:
+    # Zieht fünf verschiedene Karten zufällig aus dem Stapel.
     return random.sample(karten, 5)
 
 
-def werte_der_karten(hand):
-    werte = []
-    for karte in hand:
-        werte.append(karte[0])
-    return werte
+def werte_der_karten(hand: Hand) -> list[int]:
+    # Gibt die Zahlenwerte aller Karten zurück.
+    return [karte[0] for karte in hand]
 
 
-def anzahl_der_werte(hand):
-    werte = werte_der_karten(hand)
-    anzahl = {}
-
-    for wert in werte:
-        if wert not in anzahl:
-            anzahl[wert] = 0
-        anzahl[wert] += 1
-
-    return list(anzahl.values())
+def anzahl_der_werte(hand: Hand) -> list[int]:
+    # Zählt mit Counter, wie oft jeder Kartenwert vorkommt.
+    return list(Counter(werte_der_karten(hand)).values())
 
 
-def ist_paar(hand):
-    return sorted(anzahl_der_werte(hand)) == [1, 1, 1, 2]
+def ist_flush(hand: Hand) -> bool:
+    # Prüft, ob die Menge der Farben nur eine Farbe enthält.
+    return len({karte[2] for karte in hand}) == 1
 
 
-def ist_zwei_paare(hand):
-    return sorted(anzahl_der_werte(hand)) == [1, 2, 2]
-
-
-def ist_drilling(hand):
-    return sorted(anzahl_der_werte(hand)) == [1, 1, 3]
-
-
-def ist_poker(hand):
-    return sorted(anzahl_der_werte(hand)) == [1, 4]
-
-
-def ist_full_house(hand):
-    return sorted(anzahl_der_werte(hand)) == [2, 3]
-
-
-def ist_strasse(hand):
-    werte = werte_der_karten(hand)
-    werte.sort()
-
-    if werte == [2, 3, 4, 5, 14]:
+def ist_strasse(hand: Hand) -> bool:
+    # Prüft, ob fünf verschiedene Kartenwerte aufeinanderfolgen.
+    werte: set[int] = set(werte_der_karten(hand))
+    if werte == {14, 2, 3, 4, 5}:
         return True
-
-    return werte[4] - werte[0] == 4 and len(set(werte)) == 5
-
-
-def ist_flush(hand):
-    farben = []
-    for karte in hand:
-        farben.append(karte[2])
-
-    return len(set(farben)) == 1
+    return len(werte) == 5 and max(werte) - min(werte) == 4
 
 
-def ist_straight_flush(hand):
-    return ist_strasse(hand) and ist_flush(hand)
+def bestimme_kombination(hand: Hand) -> str:
+    # Bestimmt die Pokerkombination anhand von Häufigkeit, Farbe und Straße.
+    haeufigkeiten: list[int] = sorted(anzahl_der_werte(hand), reverse=True)
+    flush: bool = ist_flush(hand)
+    strasse: bool = ist_strasse(hand)
 
-
-def ist_royal_flush(hand):
-    werte = werte_der_karten(hand)
-    return ist_flush(hand) and sorted(werte) == [10, 11, 12, 13, 14]
-
-
-def bestimme_kombination(hand):
-    if ist_royal_flush(hand):
+    if flush and strasse and set(werte_der_karten(hand)) == {10, 11, 12, 13, 14}:
         return "Royal Flush"
-    if ist_straight_flush(hand):
+    if flush and strasse:
         return "Straight Flush"
-    if ist_poker(hand):
-        return "Poker"
-    if ist_full_house(hand):
+    if haeufigkeiten == [4, 1]:
+        return "Vierling"
+    if haeufigkeiten == [3, 2]:
         return "Full House"
-    if ist_flush(hand):
+    if flush:
         return "Flush"
-    if ist_strasse(hand):
+    if strasse:
         return "Strasse"
-    if ist_drilling(hand):
+    if haeufigkeiten == [3, 1, 1]:
         return "Drilling"
-    if ist_zwei_paare(hand):
+    if haeufigkeiten == [2, 2, 1]:
         return "Zwei Paare"
-    if ist_paar(hand):
-        return "Paar"
+    if haeufigkeiten == [2, 1, 1, 1]:
+        return "Ein Paar"
     return "Hohe Karte"
 
 
-def gib_hand_aus(hand):
-    for karte in hand:
-        print(karte[1], "von", karte[2])
+def simuliere(anzahl: int) -> Counter[str]:
+    # Zieht Hände und zählt, wie oft jede Kombination vorkommt.
+    karten: list[Karte] = erstelle_karten()
+    ergebnisse: Counter[str] = Counter()
+
+    for _ in range(anzahl):
+        hand: Hand = ziehe_karten(karten)
+        ergebnisse[bestimme_kombination(hand)] += 1
+
+    return ergebnisse
 
 
-def main():
-    anzahl_spiele = 100000
-    karten = erstelle_karten()
-    zaehler = {
-        "Royal Flush": 0,
-        "Straight Flush": 0,
-        "Poker": 0,
-        "Full House": 0,
-        "Flush": 0,
-        "Strasse": 0,
-        "Drilling": 0,
-        "Zwei Paare": 0,
-        "Paar": 0,
-        "Hohe Karte": 0
-    }
-
-    hand = ziehe_karten(karten)
-    print("Zufaellige Hand:")
-    gib_hand_aus(hand)
-    print("Kombination:", bestimme_kombination(hand))
-    print()
-
-    for i in range(anzahl_spiele):
-        hand = ziehe_karten(karten)
-        kombination = bestimme_kombination(hand)
-        zaehler[kombination] += 1
-
-    theoretische_werte = {
+def theoretische_prozentwerte() -> dict[str, float]:
+    # Gibt die theoretischen Wahrscheinlichkeiten der Kombinationen zurück.
+    return {
         "Royal Flush": 0.000154,
         "Straight Flush": 0.001385,
-        "Poker": 0.024010,
+        "Vierling": 0.024010,
         "Full House": 0.144058,
         "Flush": 0.196540,
         "Strasse": 0.392465,
         "Drilling": 2.112845,
         "Zwei Paare": 4.753902,
-        "Paar": 42.256903,
-        "Hohe Karte": 50.117739
+        "Ein Paar": 42.256903,
+        "Hohe Karte": 50.117739,
     }
 
-    print("Ergebnis nach", anzahl_spiele, "Spielen:")
-    for kombination in zaehler:
-        prozent = zaehler[kombination] / anzahl_spiele * 100
-        print(kombination, ":", zaehler[kombination], "=", round(prozent, 4), "%")
-        print("Richtiger Anteil:", theoretische_werte[kombination], "%")
+
+def main() -> None:
+    # Startet die Simulation und vergleicht sie mit den Theorie-Werten.
+    anzahl: int = 100_000
+    ergebnisse: Counter[str] = simuliere(anzahl)
+    theorie: dict[str, float] = theoretische_prozentwerte()
+
+    for name, theoretischer_wert in theorie.items():
+        anzahl_kombinationen: int = ergebnisse[name]
+        simulation_prozent: float = anzahl_kombinationen / anzahl * 100
+        print(
+            f"{name:15} {anzahl_kombinationen:6} | "
+            f"{simulation_prozent:7.3f}% | Theorie: {theoretischer_wert:7.3f}%"
+        )
 
 
 if __name__ == "__main__":
